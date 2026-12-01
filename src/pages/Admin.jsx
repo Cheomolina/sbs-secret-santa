@@ -127,7 +127,12 @@ function VoteProgress({ refreshKey }) {
   if (!rows) return <p className="muted">Loading progress…</p>;
   const voters = rows.filter((r) => r.voted > 0).length;
   const votes = rows.reduce((sum, r) => sum + r.voted, 0);
-  const possible = rows.reduce((sum, r) => sum + r.total, 0);
+  // Everyone must pick a different colleague per dog and can't pick themselves,
+  // so nobody can ever need more votes than there are other participants.
+  const target = (r) => Math.min(r.total, rows.length - 1);
+  const left = (r) => Math.max(target(r) - r.voted, 0);
+  const possible = rows.reduce((sum, r) => sum + target(r), 0);
+  const pending = rows.filter((r) => left(r) > 0);
 
   return (
     <div className="progress-box">
@@ -137,6 +142,21 @@ function VoteProgress({ refreshKey }) {
       </div>
       <p className="progress-big"><strong>{voters}/{rows.length}</strong> participants have voted</p>
       <p className="muted small">{votes}/{possible} votes cast in total</p>
+      {possible > 0 && (pending.length === 0
+        ? <p className="ok">Everyone has finished voting 🎉</p>
+        : (
+          <>
+            <h4>Still voting ({pending.length})</h4>
+            <ul className="choice-list">
+              {pending.map((r) => (
+                <li key={r.user_id}>
+                  <span>{displayName(r.user)}{!r.user.active && <span className="muted"> (off)</span>}</span>
+                  <span><strong>{left(r)}</strong> vote{left(r) === 1 ? '' : 's'} to go <span className="muted small">({r.voted}/{target(r)})</span></span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ))}
     </div>
   );
 }
